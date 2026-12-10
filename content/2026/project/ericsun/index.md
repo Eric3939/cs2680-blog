@@ -6,9 +6,9 @@ summary: "I built a test that changes the board an agent is looking at and check
 tags: ["evaluation", "agent-design", "reinforcement-learning"]
 draft: false
 toc: true
-cover: "measurement.webp"
-coverAlt: "Four Sokoban boards: the original board, the same board with the target moved, the agent taking the new route, and the agent keeping the old route."
-coverCaption: "The test in one picture. I move the target, and then I check if the agent's route also moves."
+cover: "cover.webp"
+coverAlt: "Two Sokoban boards. In the first board the agent has a route to the target. In the second board the target has moved, and two routes are drawn: the old route and the new route."
+coverCaption: "The question of this post. When the target moves, does the route of the agent move too?"
 ---
 
 In the assignments of this course I built a harness for an agent and I served the model for the agent. In the final project I wanted to work on the agent itself. I wanted to know one thing: when we train an agent with reinforcement learning (RL), does the agent really look at what we show it before it acts?
@@ -140,7 +140,25 @@ I want to be clear about one thing. The reward of TwinPO uses the answer of the 
 **Two extra controls.** I added two more comparisons to understand where an improvement comes from.
 
 - The first control uses the same twins as TwinPO, but it rewards any changed move. It does not matter if the changed move is right or wrong. I call this the any-change control. It is the idea of InfoPO inside the system of TwinPO.
-- The second control is about the amount of training. Because of the twins, TwinPO updates the model more times in each step than the baselines do. So I ran GRPO with the filter again, and I gave it the same number of updates as TwinPO. I call this the same-updates baseline.
+- The second control is about the amount of training. In each training step, the trainer updates the model several times. The number of updates depends on how many training rows a method produces. The twins add training rows, so my first TwinPO runs updated the model 7 times in each step, and the baselines updated the model only 2 or 4 times. To separate the effect of the reward from the effect of more updates, I ran TwinPO again with only 2 updates in each step, and I ran GRPO with the filter again with 7 updates in each step.
+
+**Which runs are in which figure.** Because of the second control, there are several versions of TwinPO and of the baseline. This table lists every version that appears in this post. In the figures, every label also shows the number of updates.
+
+| Method | Game | Learning rate | Updates in each step | Seeds |
+| --- | --- | --- | --- | --- |
+| GRPO | FrozenLake | 3e-5 | 4 | 3 |
+| GRPO + filter | FrozenLake | 3e-5 | 4 | 3 |
+| GRPO + filter, more updates | FrozenLake | 3e-5 | 7 | 3 |
+| TwinPO, fewer updates | FrozenLake | 3e-5 | 2 | 3 |
+| TwinPO, more updates | FrozenLake | 3e-5 | 7 | 3 |
+| GRPO | Sokoban | 3e-5 | 4 | 3 |
+| GRPO + filter | Sokoban | 3e-5 | 2 | 3 |
+| InfoPO-style | Sokoban | 3e-5 | 4 | 3 |
+| TwinPO, fewer updates | Sokoban | 3e-5 | 2 | 3 |
+| TwinPO, more updates | Sokoban | 3e-5 | 7 | 3 |
+| GRPO + filter, any-change control, TwinPO | Sokoban | 6e-6 | 2 for all three | 5 |
+
+The last row is the second experiment. In the second experiment, all three methods have the same number of updates.
 
 **The test puzzles.** Every 20 training steps, I measured the success rate on 512 puzzles that were not used in training. I measured the follow rate on 500 boards for each saved version of the agent.
 
@@ -149,63 +167,76 @@ I want to be clear about one thing. The reward of TwinPO uses the answer of the 
 1. The first experiment is the main experiment. It uses a learning rate of 3e-5 and 3 random seeds for each setting. It covers both games.
 2. The second experiment is smaller. It only uses Sokoban. It uses a lower learning rate of 6e-6 and 5 random seeds for each method. Before I started the second experiment, I wrote down the metric, the threshold, and the result that I expected.
 
-**The cost.** I finished 114 training runs with the 1.5B model. The first experiment has 33 settings with 3 seeds each, which gives 99 runs. The second experiment has 3 methods with 5 seeds each, which gives 15 runs. One training run takes about 12 hours on one GPU, so these 114 training runs used about 1,330 GPU-hours. The project also needed early test runs, runs to choose the settings, and evaluation runs. When I count every run of the project, the total is about 1,760 GPU-hours.
+**The cost.** In total, 96 training runs with the 1.5B model produced results. The first experiment has 27 settings with 3 seeds each, which gives 81 runs. The 27 settings are: 5 settings for the published baselines on the two games, 6 settings for TwinPO and its variants with 7 updates, the same 6 settings with 2 updates, 4 settings for GRPO with the filter with more updates, and 6 settings for the harness test. The second experiment has 3 methods with 5 seeds each, which gives 15 runs. One training run took about 14 hours on average on one GPU, and the 96 training runs used 1,334 GPU-hours together. The project also needed early test runs, runs to choose the settings, and evaluation runs. When I count every run of the project, the total is about 1,760 GPU-hours.
 
 ## What went well
 
-### The follow rate shows a difference that accuracy cannot show
+### Agents with the same accuracy follow a changed board 33% to 56% of the time
 
-![Bar chart for GRPO, GRPO + filter and TwinPO on FrozenLake: accuracy on unchanged boards is 0.75, 0.79 and 0.81; follow rate F is 0.34, 0.33 and 0.56. Dots show the three seeds.](f_vs_accuracy.svg "FrozenLake at the end of training, with a learning rate of 3e-5. Each bar is the average of 3 seeds. Each dot is one seed. The grey bars show how often the agent chooses the best move on a normal board. The red bars show the follow rate F.")
+![Bar chart for five FrozenLake settings. Accuracy on unchanged boards: GRPO 0.75, GRPO + filter 0.79, GRPO + filter with 7 updates 0.57, TwinPO with 2 updates 0.74, TwinPO with 7 updates 0.81. Follow rate F: 0.34, 0.33, 0.55, 0.37 and 0.56. Dots show the seeds.](f_vs_accuracy.svg "FrozenLake at the end of training, with a learning rate of 3e-5. Each bar is the average of the seeds, and each dot is one seed. The label under each pair of bars shows the method and the number of updates in each training step. The grey bars show how often the agent chooses the best move on a normal board. The red bars show the follow rate F. For GRPO + filter with 7 updates, only 2 of the 3 seeds have a follow rate at this step.")
 
-First look at the grey bars. On normal boards, the three agents are almost the same. Each agent chooses the best move on 75% to 81% of the boards.
+First look at the grey bars. On normal boards, four of the five agents are close to each other. These four agents choose the best move on 74% to 81% of the boards.
 
-Now look at the red bars. When I change the board, the agents are not the same anymore. The agents trained with GRPO and with the RAGEN-2 filter follow the change on about 33% of the boards. The agents trained with TwinPO follow the change on 56% of the boards.
+Now look at the red bars. When I change the board, the agents are not close anymore. The follow rate is between 0.33 and 0.56. For example, GRPO with the filter (4 updates) and TwinPO (7 updates) have almost the same accuracy, 0.79 and 0.81. But their follow rates are 0.33 and 0.56.
 
-So two agents can have the same accuracy on normal boards, and still be very different when the board changes. The accuracy cannot show this difference. The follow rate can show it.
+So the follow rate measures something that the accuracy does not measure. The accuracy tells how often the agent chooses the best move on a board that it sees for the first time. The follow rate tells how often the agent changes to the new best move after the board changes. Two agents can be equal on the first number, 0.79 and 0.81, and be far apart on the second number, 0.33 and 0.56.
 
-I need to add a warning here. There are only 3 seeds for each method, and the seeds are spread out. One TwinPO seed has a follow rate of 0.44. The best seed of GRPO with the filter also has a follow rate of 0.44. So I cannot say that this difference is statistically certain.
+The label under each pair of bars shows the number of updates in each training step. The number of updates also matters for the follow rate. I show this in the next figure, and I come back to it in the limitations.
 
-![Line chart of the follow rate F over 200 training steps on FrozenLake for TwinPO, GRPO + filter, GRPO, and GRPO + filter with the same number of updates.](f_training.svg "The follow rate F on FrozenLake during training. Each line is the average of 3 seeds. The colored areas show the lowest and the highest seed. The dotted line is the same-updates baseline. The last point of the dotted line is missing because one seed has no value at step 200.")
+### TwinPO learns to follow the change much earlier
 
-This figure shows the follow rate during the whole training. From step 20 until the end, TwinPO is above all the baselines.
+![Line chart of the follow rate F over 200 training steps on FrozenLake for TwinPO with 7 updates, TwinPO with 2 updates, GRPO + filter with 7 updates, GRPO + filter with 4 updates, and GRPO with 4 updates.](f_training.svg "The follow rate F on FrozenLake during training, with a learning rate of 3e-5. Each line is the average of 3 seeds, and each label shows the number of updates in each training step. The colored areas show the lowest and the highest seed for two of the lines. The line of GRPO + filter with 7 updates stops at step 180, because one seed has no value at step 200.")
 
-But please look at the dotted line. The dotted line is the same-updates baseline. For most of the training, the same-updates baseline is below TwinPO. At the end of the training, the same-updates baseline catches up. At step 200, two seeds of this baseline have a value, and their average follow rate is 0.55. The follow rate of TwinPO at step 200 is 0.56. So I can say that TwinPO raises the follow rate faster. I cannot say that TwinPO raises the follow rate to a higher final level.
+This figure shows the follow rate during the whole training. To see the effect of the reward alone, compare the two lines with 7 updates. These two runs update the model the same number of times. The only difference is the reward of TwinPO.
 
-### The follow rate goes together with success, and the published indicators do not
+With TwinPO, the agent learns to follow the change much earlier. At step 80, the follow rate of TwinPO is 0.42, and the follow rate of GRPO with the filter is 0.19. At step 120, the follow rate of TwinPO is 0.49, and the follow rate of GRPO with the filter is 0.16. From step 20 to step 180, the follow rate of TwinPO is higher than the follow rate of this baseline at every step. At steps 60, 80 and 120, it is more than two times higher.
 
-![Horizontal bar chart of rank correlations with held-out success: follow rate over all changed boards +0.79, strict follow rate F +0.60, accuracy on unchanged boards +0.86, RAGEN-2 reasoning entropy -0.08, RAGEN-2 Retrieval-Acc -0.07.](correlation.svg "How strongly each measure is related to the success rate on new puzzles. I computed this from 561 to 699 saved versions of the agents, from all the runs. A value of +1 means that the measure and the success rate always go up and down together. A value of 0 means that there is no relation.")
+The baseline catches up only at the very end of the training. I discuss this in the limitations.
 
-During training I saved the agent every 20 steps. For each saved agent, I have its success rate on new puzzles, and I have several measures. This figure shows which measures go together with the success rate.
+### Inside each game, the follow rate goes together with success
 
-The follow rate goes together with the success rate. When the follow rate of an agent is high, the success rate of that agent is usually high too. The two indicators of RAGEN-2 are close to zero. So the two indicators of RAGEN-2 tell almost nothing about which agent is good. This was one of the tests in my proposal, and the follow rate passed it.
+![Two horizontal bar charts of rank correlations with held-out success, one for FrozenLake and one for Sokoban. FrozenLake: strict follow rate +0.56, loose follow rate +0.55, accuracy +0.70, RAGEN-2 entropy -0.11, RAGEN-2 Retrieval-Acc -0.06. Sokoban: strict follow rate +0.39, loose follow rate +0.77, accuracy +0.81, RAGEN-2 entropy -0.28, RAGEN-2 Retrieval-Acc +0.06.](correlation.svg "How strongly each measure is related to the success rate on new puzzles, computed separately for each game. All the saved agents come from the first experiment, so they all have the same learning rate of 3e-5. A value of +1 means that the measure and the success rate always go up and down together. A value of 0 means that there is no relation.")
 
-I also need to be honest about the grey bar. The grey bar is the simple accuracy on normal boards. The simple accuracy predicts the success rate a little better than the follow rate does. So the follow rate is not the best tool to predict success. The follow rate is useful for a different reason, which I showed in the first figure: the follow rate can separate two agents that have the same accuracy.
+During training I saved the agent every 20 steps. For each saved agent, I have its success rate on new puzzles, and I have several measures. This figure shows which measures go together with the success rate. I computed the numbers separately for each game. If I mix the two games, the result can come only from the difference between the games, because the FrozenLake agents have both a higher success rate and a higher follow rate than the Sokoban agents.
 
-### TwinPO solved more Sokoban puzzles than the published method
+The figure has two versions of the follow rate. The first version is the follow rate F that I defined above. It only counts boards that the agent answered correctly before the change. I call it the strict version. The second version counts all the changed boards. I call it the loose version.
 
-![Two line charts for Sokoban at learning rate 6e-6: success on held-out puzzles and share of valid actions over 200 training steps, for TwinPO, GRPO + filter and the any-change control.](sokoban_lr6e6.svg "The second experiment: Sokoban with a learning rate of 6e-6 and 5 seeds for each method. Each line is the average of the 5 seeds. The colored areas show the lowest and the highest seed. The left chart shows the success rate on new puzzles. The grey area marks the steps that I chose for the comparison before the experiment. The right chart shows how many actions of the agent are legal moves.")
+Inside each game, the strict follow rate F still goes together with the success rate. The value is +0.56 on FrozenLake and +0.39 on Sokoban. The two indicators of RAGEN-2 are close to zero or negative in both games. So inside one game, the two indicators of RAGEN-2 tell almost nothing about which agent is good. This was one of the tests in my proposal, and the follow rate passed it.
 
-This is the second experiment. Before the experiment, I wrote down what I expected. I expected that TwinPO would not be better than GRPO with the filter by 0.03 or more. I was wrong. Here are the average success rates for training steps 160 to 200.
+I also need to be honest about the grey bars. The grey bars are the simple accuracy on normal boards. In both games, the simple accuracy predicts the success rate better than the follow rate F does. So the follow rate is not the best tool to predict success. The follow rate is useful for a different reason, which I showed in the first figure: the follow rate tells how often an agent changes to the new best move after the board changes, and two agents with the same accuracy can have very different follow rates.
 
-| Method (5 seeds each) | Success rate |
+### TwinPO beat the published method on Sokoban, because it stays stable longer
+
+![Two line charts for Sokoban at learning rate 6e-6: success on held-out puzzles and share of valid actions over 200 training steps, for TwinPO, GRPO + filter and the any-change control.](sokoban_lr6e6.svg "The second experiment: Sokoban with a learning rate of 6e-6 and 5 seeds for each method. All three methods update the model 2 times in each training step. Each line is the average of the 5 seeds. The colored areas show the lowest and the highest seed. The left chart shows the success rate on new puzzles. The grey area marks the steps that I chose for the comparison before the experiment. The right chart shows how many actions of the agent are legal moves.")
+
+This is the second experiment. Before the experiment, I wrote down what I expected. I expected that TwinPO would not be better than GRPO with the filter by 0.03 or more. I was wrong. Here are the average success rates for training steps 160 to 200. The number after ± is the standard deviation over the 5 seeds.
+
+| Method (5 seeds each, 2 updates in each step) | Success rate, steps 160 to 200 |
 | --- | --- |
+| Model before training | 0.109 |
 | GRPO + filter (RAGEN-2) | 0.082 ± 0.017 |
 | Any-change control | 0.108 ± 0.024 |
 | TwinPO | 0.130 ± 0.025 |
 
-The success rate of TwinPO is higher than the success rate of GRPO with the filter by 0.049. A one-sided Welch test gives p = 0.0045 for this difference. I also compared the best saved agent of each run. The result is the same: 0.19 for TwinPO and 0.15 for GRPO with the filter.
+The success rate of TwinPO is higher than the success rate of GRPO with the filter by 0.049. A one-sided Welch test gives p = 0.0045 for this difference. The number of updates cannot explain this difference, because all three methods have 2 updates in each step in this experiment. But the two methods with twins still train on extra rows in each step, and the baseline does not.
 
-The right chart explains what kind of improvement this is. After training step 120, all three methods start to write replies that are not legal moves. When this happens, the success rate goes down. TwinPO goes down more slowly than the others. At step 200, 41% of the actions of TwinPO are still legal moves. For GRPO with the filter, only 28% of the actions are still legal moves. Before the methods start to go down, at step 100, I cannot clearly separate the methods.
+The reason for this result is stability. In these late steps, every method is going down. GRPO with the filter falls below the model before training. TwinPO stays above the model before training, 0.130 against 0.109. So TwinPO keeps its ability for a longer time than the baseline does.
+
+The right chart shows this. After training step 120, all three methods start to write replies that are not legal moves. When this happens, the success rate goes down. TwinPO goes down more slowly than the others. At step 200, 41% of the actions of TwinPO are still legal moves. For GRPO with the filter, only 28% of the actions are still legal moves. Before the methods start to go down, at step 100, I cannot clearly separate the methods.
+
+The any-change control is between the two. It never uses the answer of the solver, and it reaches 0.108. So a part of the difference comes from the twin steps themselves, and not from rewarding the correct move.
+
+I also compared the best saved agent of each run. The best agents are above the model before training for all methods: 0.19 for TwinPO, 0.17 for the any-change control, and 0.15 for GRPO with the filter.
 
 ## What did not go well
 
 ### TwinPO did not solve more FrozenLake puzzles
 
-![Two bar charts of success at steps 160 to 200 for every method, on Sokoban and on FrozenLake, at learning rate 3e-5. Dots show the three seeds.](success_lr3e5.svg "The success rate at the end of training in the first experiment, with a learning rate of 3e-5. Each bar is the average of 3 seeds. Each dot is one seed. The TwinPO bars use the TwinPO runs that have the same number of updates as the baselines. If a run stopped early, I count its success as 0 after it stopped.")
+![Two bar charts of success at steps 160 to 200 for every method, on Sokoban and on FrozenLake, at learning rate 3e-5. Each label shows the method and its number of updates. Dots show the three seeds.](success_lr3e5.svg "The success rate at the end of training in the first experiment, with a learning rate of 3e-5. Each bar is the average of 3 seeds. Each dot is one seed. The label under each bar shows the method and the number of updates in each training step. If a run stopped early, I count its success as 0 after it stopped.")
 
-On FrozenLake, TwinPO had the higher follow rate. But TwinPO solved fewer puzzles than the published methods. The success rate of TwinPO is 0.26. The success rate of GRPO is 0.44, and the success rate of GRPO with the filter is 0.46. I also have TwinPO runs with more updates, and their success rate is 0.30. So on FrozenLake, a higher follow rate did not give a higher success rate.
+On FrozenLake, TwinPO solved fewer puzzles than the published methods. The success rate of GRPO is 0.44, and the success rate of GRPO with the filter is 0.46. Both use 4 updates. The success rate of TwinPO is 0.26 with 2 updates and 0.30 with 7 updates. GRPO with the filter with 7 updates reaches 0.33. So on FrozenLake, TwinPO did not give a higher success rate with either number of updates.
 
-On Sokoban in this first experiment, every method ended below the untrained model. The untrained model solves 11% of the puzzles. All three TwinPO seeds ended at zero. This experiment cannot tell which method is better on Sokoban. This experiment mostly shows that the training failed.
+On Sokoban in this first experiment, every method ended below the untrained model. The untrained model solves 11% of the puzzles. All three seeds of TwinPO with 2 updates ended at zero. This experiment cannot tell which method is better on Sokoban. This experiment mostly shows that the training failed.
 
 ### TwinPO did not raise the follow rate on Sokoban
 
@@ -213,7 +244,7 @@ In the second experiment, TwinPO solved more Sokoban puzzles. But the follow rat
 
 This means that I cannot explain the better result on Sokoban by saying that the agent reads the board better. The any-change control gives another hint. The any-change control never uses the answer of the solver, and it still gets a large part of the same improvement. So I think the twin steps help the training to stay stable for a longer time. It seems that the exact reward of the twin steps is less important.
 
-So my two good results are in two different places. The follow rate went up on FrozenLake with one learning rate. The success rate went up on Sokoban with another learning rate. I do not have one single setting where both results appear together.
+So my two good results are in two different places. On FrozenLake, with one learning rate, TwinPO learned to follow the change much earlier. On Sokoban, with another learning rate, TwinPO beat the published method. I do not have one single setting where both results appear together.
 
 ### The training breaks, and the agent stops replying
 
@@ -221,9 +252,9 @@ In the first experiment, the most common result was not that one method won. The
 
 ![Two rows of FrozenLake boards. Top: an untrained agent replies on turns 1 to 3 and reaches the gift. Bottom: after 120 GRPO steps the agent replies on turns 1 and 2, then returns blank replies on turns 3, 4 and 5.](episode_frozenlake.webp "Two real FrozenLake games. In the top row, the model before training replies in every turn and reaches the gift in turn 3. In the bottom row, the agent after 120 steps of GRPO training replies two times. After that, the agent sends empty replies until the game ends.")
 
-![Three line charts of the share of later turns that get a reply, over training: FrozenLake at learning rate 3e-5, Sokoban at 3e-5, and Sokoban at 6e-6.](replies.svg "How often the agent still replies after its first turn, on puzzles that were not used in training. Left and middle: the first experiment, with a learning rate of 3e-5 and 3 seeds. Right: the second experiment, with a learning rate of 6e-6 and 5 seeds. A line ends when a run stopped early.")
+![Three line charts of the share of later turns that get a reply, over training: FrozenLake at learning rate 3e-5, Sokoban at 3e-5, and Sokoban at 6e-6.](replies.svg "How often the agent still replies after its first turn, on puzzles that were not used in training. Left and middle: the first experiment, with a learning rate of 3e-5 and 3 seeds. Right: the second experiment, with a learning rate of 6e-6 and 5 seeds. The TwinPO lines are the TwinPO runs with 2 updates in each step. A line ends when a run stopped early.")
 
-In the first experiment, the agent replies in every turn at training step 40. At training step 80, the agent on FrozenLake replies in fewer than half of the later turns. TwinPO does not prevent this problem. In fact, the TwinPO runs with the same number of updates are the worst case. From step 80, these TwinPO agents do not reply at all after the first turn.
+In the first experiment, the agent replies in every turn at training step 40. At training step 80, the agent on FrozenLake replies in fewer than half of the later turns. TwinPO does not prevent this problem. The TwinPO lines in this figure are the TwinPO runs with 2 updates, and they are the worst case. From step 80, these TwinPO agents do not reply at all after the first turn.
 
 There is a surprising part. While the agent stops replying, the success rate on FrozenLake still goes up. You can see this in the success figure above. The agent becomes better at the puzzles that it can finish with its first one or two replies. The agent gives up on all the other puzzles. If you only look at the success rate, you cannot see this problem.
 
@@ -242,9 +273,9 @@ In the second experiment, with the lower learning rate, the agent continues to r
 - **I used one small model and two small games.** All the results are for Qwen2.5-1.5B on a 6x6 Sokoban board with one box, and on a 4x4 FrozenLake board.
 - **The games were predictable.** In my runs, the ice in FrozenLake never slipped. So the first board already contains all the information. In theory, an agent could make a plan from the first board and never look again. These games do not really force the agent to read the later boards. The real goal is an agent that uses tools, where the result of a tool cannot be predicted. I did not test this.
 - **TwinPO trains on the same kind of question that the follow rate asks.** The test boards come from puzzles that were not used in training. But the type of change is the same in training and in the test. So a part of the improvement in the follow rate could be only practice.
-- **The number of updates can explain a part of the result.** With the same number of updates, the baseline reaches the same follow rate as TwinPO at the end of the training.
+- **The number of updates also changes the follow rate.** On FrozenLake, TwinPO with 7 updates is ahead of the baseline with 7 updates during the training, but the baseline catches up at the end: at step 200 the follow rates are 0.56 and 0.55, and the baseline number comes from 2 seeds. TwinPO with only 2 updates reaches 0.37, which is close to the baselines with 4 updates (0.33 and 0.34). So the reward of TwinPO speeds up the follow rate, but I did not show that it gives a higher final follow rate.
 - **There are few seeds.** The first experiment has 3 seeds, and the seeds are very different from each other. The second experiment has 5 seeds.
-- **The two good results are in different settings.** The follow rate improved on FrozenLake with a learning rate of 3e-5. The success rate improved on Sokoban with a learning rate of 6e-6.
+- **The two good results are in different settings.** TwinPO learned to follow the change earlier on FrozenLake with a learning rate of 3e-5. TwinPO beat the published method on Sokoban with a learning rate of 6e-6.
 - **The success rate has some noise.** For the success rate, the agent plays each puzzle one time with a sampling temperature of 0.5. Also, I chose the best saved agent of each run on the same puzzles. This makes the best-agent numbers a little too high for every method.
 - **I skipped one planned check.** I planned to look at about 200 changed boards by hand, to see if the changes are realistic. I did not do this.
 
@@ -282,13 +313,13 @@ The code, the raw measurements, and the scripts for all the figures are in this 
 
 **What I did myself.** I chose the topic and the papers to start from. I decided the direction of the project every time the direction changed. For example, after the first experiment failed, I decided to run a second experiment. I talked with the course staff about the GPU limits. I decided which results go on the poster and how to tell the story. I checked the results by asking how each number was computed.
 
-**Where the AI helped.** The biggest help was speed. I could not run and watch 114 training runs by hand next to the assignments. The AI also found two real problems. The first problem was a bug in the LoRA code of the trainer, which made the early runs invalid. The second problem was that the TwinPO runs updated the model more often than the baselines. Because of the second problem, I added the controls with the same number of updates.
+**Where the AI helped.** The biggest help was speed. I could not run and watch 96 training runs by hand next to the assignments. The AI also found two real problems. The first problem was a bug in the LoRA code of the trainer, which made the early runs invalid. The second problem was that the TwinPO runs updated the model more often than the baselines. Because of the second problem, I added the controls with the same number of updates.
 
 **Where the AI gave me wrong results, and how I found them.**
 
 - A summary from the AI said that the trained agent writes its whole plan in the first turn and then stays silent. This was wrong. I asked to see a real game. In the real game, one reply can contain only 2 moves, so a whole plan in one reply is not possible.
 - The AI made a mistake in the harness code. Some runs had the label of the summary harness, but they really ran a different setting. The AI found this mistake later, and the runs were repeated.
-- The AI told me that this project has 136 training runs. I asked how the seeds and the settings add up to 136. The correct number is 114 finished runs. The other folders were cancelled runs.
+- The AI told me that this project has 136 training runs, and later 114. Both numbers were wrong. I asked how the seeds and the settings add up, and a reviewer of this post asked the same question. The correct number is 96 runs that produced results. The other folders were cancelled runs and runs that failed at the start.
 - On the poster, one correlation number belonged to a different version of the follow rate than the version in the figures. I corrected this number in this post.
 
 From these cases I learned one rule. I do not trust a summary from the AI. I ask the AI to compute the number again from the raw files, or I ask to see a real example.
